@@ -37,6 +37,10 @@ class SaveIncident
             }
             $incident = $id ? Incident::lockForUpdate()->findOrFail($id) : new Incident();
             Gate::authorize($id ? 'update' : 'create', $id ? $incident : Incident::class);
+            $activeCall = $training ?? ($id ? \App\Models\TrainingSession::where('incident_id', $id)->lockForUpdate()->first() : null);
+            if ($activeCall?->kind === 'call' && !$activeCall->hung_up && $request->input('actionType') !== 'transfer') {
+                throw ValidationException::withMessages(['training_session_id' => 'Перед сохранением завершите звонок']);
+            }
             $original = clone $incident;
             $incident->fill($request->all());
             if (!$id) $incident->source_id = $request->integer('source_id', 1);

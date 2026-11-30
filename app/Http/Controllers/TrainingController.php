@@ -8,21 +8,28 @@ use Inertia\Inertia;
 class TrainingController extends Controller {
  public function accept(Request $request) {
   Gate::authorize('create', Incident::class);
-  $data = $request->validate(['kind' => 'required|in:sms,glonass', 'request_key' => 'required|uuid']);
+  $data = $request->validate(['kind' => 'required|in:call,sms,glonass', 'request_key' => 'required|uuid']);
   $session = DB::transaction(function () use ($request, $data) {
    User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
+   $role = $request->user()->trainingScenarioRole();
+   abort_unless($role !== null, 403);
    $existing = TrainingSession::where('user_id',$request->user()->id)->where('request_key',$data['request_key'])->first();
-   if ($existing) { abort_unless($existing->kind === $data['kind'], 409); return $existing; }
+   if ($existing) {
+    abort_unless($existing->kind === $data['kind'], 409);
+    abort_unless($role === 'cov_112' || DB::table('training_scenarios')->where('id', $existing->scenario_id)->where('target_role', $role)->exists(), 403);
+    return $existing;
+   }
    $query = DB::table('training_scenarios')->where('kind',$data['kind'])->where('active',true);
+   if ($role !== 'cov_112') $query->where('target_role', $role);
    $cursor = DB::table('training_cursors')->where('user_id',$request->user()->id)->where('kind',$data['kind'])->first();
-   if ($data['kind'] === 'sms') {
-    $previous = $request->session()->get('sms_previous_template_id');
+   if (in_array($data['kind'], ['sms', 'call'])) {
+    $previous = $request->session()->get($data['kind'].'_previous_template_id');
     $scenario = $previous === null ? (clone $query)->inRandomOrder()->first()
      : ((clone $query)->where('id', '>', $previous)->orderBy('id')->first() ?? (clone $query)->orderBy('id')->first());
    } else {
    $scenario = (clone $query)->where('id','>',$cursor?->last_scenario_id ?? 0)->orderBy('id')->first() ?? $query->orderBy('id')->first();
    }
-   if (!$scenario) throw \Illuminate\Validation\ValidationException::withMessages(['training' => 'Учебные сценарии не загружены.']);
+   if (!$scenario) throw \Illuminate\Validation\ValidationException::withMessages(['training' => 'Для вашей роли нет доступных учебных сценариев.']);
    DB::table('training_cursors')->updateOrInsert(['user_id'=>$request->user()->id,'kind'=>$data['kind']],['last_scenario_id'=>$scenario->id]);
    $lines = preg_split('/\R/u',trim($scenario->content));
    return TrainingSession::create([
@@ -32,7 +39,7 @@ class TrainingController extends Controller {
     'position'=>$data['kind']==='sms' ? 1 : 0,
    ]);
   });
-  if ($session->kind === 'sms') $request->session()->put('sms_previous_template_id', $session->scenario_id);
+  if (in_array($session->kind, ['sms', 'call'])) $request->session()->put($session->kind.'_previous_template_id', $session->scenario_id);
   return redirect()->route($session->incident_id ? 'incidents.edit' : 'training.show', $session->incident_id ?? $session->id);
  }
  private function authorizeSession(TrainingSession $session, Request $request): void {

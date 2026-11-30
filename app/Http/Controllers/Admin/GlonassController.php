@@ -26,7 +26,7 @@ class GlonassController extends Controller
         $this->find($id);
         $row = DB::table('training_scenarios')->find($id);
         return Inertia::render('Admin/GlonassEdit', ['adminLogin' => Auth::guard('admin')->user()->login,
-            'scenario' => ['id' => $row->id, 'name' => $row->name, 'fields' => collect(json_decode($row->content, true, 512, JSON_THROW_ON_ERROR))->map(fn ($value, $key) => ['label' => (string) $key, 'value' => (string) $value])->values()]]);
+            'scenario' => ['id' => $row->id, 'name' => $row->name, 'target_role' => $row->target_role, 'fields' => collect(json_decode($row->content, true, 512, JSON_THROW_ON_ERROR))->map(fn ($value, $key) => ['label' => (string) $key, 'value' => (string) $value])->values()]]);
     }
 
     public function store(Request $request)
@@ -60,6 +60,7 @@ class GlonassController extends Controller
     {
         $data = $request->validate([
             'name' => 'required|string|max:255',
+            'target_role' => 'sometimes|required|in:cov_112,op_01,edds,gas',
             'fields' => 'required|array|min:1|max:100',
             'fields.*' => 'required|array:label,value',
             'fields.*.label' => 'required|string|max:255',
@@ -76,6 +77,6 @@ class GlonassController extends Controller
             }
             $content[$label] = $field['value'] ?? '';
         }
-        return ['name' => $data['name'], 'content' => json_encode((object) $content, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)];
+        return (isset($data['target_role']) ? ['target_role' => $data['target_role']] : []) + ['name' => $data['name'], 'content' => json_encode((object) $content, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)];
     }
 }

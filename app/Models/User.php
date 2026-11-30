@@ -55,6 +55,17 @@ class User extends Authenticatable
         return null;
     }
 
+    public function trainingScenarioRole(): ?string
+    {
+        if ($this->hasRole('cov_112')) return 'cov_112';
+        return match ($this->defaultCallType()) {
+            CallType::FIREFIGHTERS => 'op_01',
+            CallType::EDDS => 'edds',
+            CallType::GAS => 'gas',
+            default => null,
+        };
+    }
+
     public function getRouteKeyName()
     {
         return 'uid';

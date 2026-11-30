@@ -226,7 +226,7 @@ watch(() => tabs.value[currentTab.value]?.show, (isVisible) => {
     }
 });
 const currentRightTab = ref(training.value?.kind === 'glonass' ? 'glonass' : training.value?.kind === 'sms' ? 'chat' : training.value ? 'calls' : 'map');
-const createFromCall = computed(() => createMode.value && props.incident.source_id === page.props.constants.sources.CALL);
+const createFromCall = computed(() => (createMode.value && props.incident.source_id === page.props.constants.sources.CALL) || (training.value?.kind === 'call' && !callHungUp.value));
 const callHungUp = ref(!!training.value?.hung_up);
 const hideHangup = computed(() => createFromCall.value && callHungUp.value);
 provide('acceptedCall', computed(() => createFromCall.value && !callHungUp.value));
@@ -274,6 +274,11 @@ const ownService = computed(() => layout.value === '01' ? '01' : layout.value ==
 const ownReport = computed(() => layout.value === '01' ? form.fireReport : form.gasReport);
 const submit = (actionType = null) => {
     if (formViewMode.value || form.processing || transitionPending.value) return;
+    if (createFromCall.value && !callHungUp.value && actionType !== 'transfer') {
+        window.alert('Перед сохранением завершите звонок');
+        return;
+    }
+    if (actionType === 'transferWithoutCall') actionType = 'transfer';
     form.transform(data => {
         const payload = {...data};
         for (const [key, permission] of [['fireReport', '01'], ['eddsReport', 'edds'], ['gasReport', 'gas']]) {
@@ -428,7 +433,7 @@ watch(() => JSON.stringify(form.data()), (next, previous) => {
                             <template v-else>
                                 <PrimaryButton v-if="createFromCall && !callHungUp" :disabled="form.processing" @click="submit('transfer')">Передать с вызовом</PrimaryButton>
                                 <PrimaryButton v-if="createFromCall && !callHungUp" :disabled="form.processing" type="button" title="Учебная имитация конференции">Конференция</PrimaryButton>
-                                <PrimaryButton :disabled="form.processing" @click="submit('transfer')">Передать без вызова</PrimaryButton>
+                                <PrimaryButton :disabled="form.processing" @click="submit('transferWithoutCall')">Передать без вызова</PrimaryButton>
                             </template>
                         </template>
                     </div>
@@ -439,7 +444,7 @@ watch(() => JSON.stringify(form.data()), (next, previous) => {
 
         <template #right-panel>
             <Block>
-                <CallRecording v-if="currentRightTab === 'calls' && (form.source_id === page.props.constants.sources.CALL || training?.kind === 'call')" :incident="incident" :session="training" :autoplay="createMode" />
+                <CallRecording v-if="form.source_id === page.props.constants.sources.CALL || training?.kind === 'call'" v-show="currentRightTab === 'calls'" :incident="incident" :session="training" :autoplay="createMode" :hung-up="callHungUp" />
                 <TrainingPanel v-if="training && ((currentRightTab === 'chat' && training.kind === 'sms') || (currentRightTab === 'glonass' && training.kind === 'glonass'))" :session="training" :autoplay="createMode" @updated="training = $event" />
                 <IncidentMap v-if="currentRightTab === 'map'" />
                 <IncidentHistory v-else-if="currentRightTab === 'history'" :incident="incident" />

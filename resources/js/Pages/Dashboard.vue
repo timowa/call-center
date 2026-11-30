@@ -45,14 +45,13 @@ const accepting = ref(false);
 const acceptTraining = kind => {
     if (accepting.value) return;
     acceptKeys[kind] ??= crypto.randomUUID(); accepting.value = true;
-    router.post(route('training.accept'), {kind, request_key: acceptKeys[kind]}, {onFinish: () => { accepting.value = false; }, onSuccess: () => { delete acceptKeys[kind]; }});
+    router.post(route('training.accept'), {kind, request_key: acceptKeys[kind]}, {onFinish: () => { accepting.value = false; }, onSuccess: () => { delete acceptKeys[kind]; }, onError: errors => { if (errors.training) window.alert(errors.training); startPolling(); }});
 };
 const acceptCall = () => {
     if (accepting.value) return;
-    accepting.value = true;
     stopAlarm();
     showAlarmOverlay.value = false;
-    router.get(route('incidents.create-from-call'), {}, { onFinish: () => { accepting.value = false; }, onError: startPolling });
+    acceptTraining('call');
 };
 
 onMounted(() => {

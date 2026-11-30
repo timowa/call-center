@@ -10,6 +10,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::post('/login', [AuthController::class, 'store'])->middleware('throttle:20,1')->name('login.store');
     Route::middleware(AuthenticateAdmin::class)->group(function () {
         Route::resource('users', \App\Http\Controllers\Admin\UserController::class)->except('show')->parameters(['users' => 'id'])->whereNumber('id');
+        Route::resource('calls', \App\Http\Controllers\Admin\CallController::class)->except('show')->parameters(['calls' => 'id'])->whereNumber('id');
         Route::get('/sms', [\App\Http\Controllers\Admin\SmsController::class, 'index'])->name('sms.index');
         Route::get('/sms/create', [\App\Http\Controllers\Admin\SmsController::class, 'create'])->name('sms.create');
         Route::get('/sms/{id}/edit', [\App\Http\Controllers\Admin\SmsController::class, 'edit'])->whereNumber('id')->name('sms.edit');

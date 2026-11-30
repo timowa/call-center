@@ -89,6 +89,7 @@ watch(() => props.directory, () => { close(); deleting.value = null; deletion.cl
                 <nav aria-label="Разделы" class="flex flex-col w-28 border-r border-gray-300">
                     <Link :href="route('admin.users.index')" class="text-left px-3 py-3 font-semibold border-l-2 border-transparent">Пользователи</Link>
                     <Link :href="route('admin.sms.index')" class="text-left px-3 py-3 font-semibold border-l-2 border-transparent">СМС</Link>
+                    <Link :href="route('admin.calls.index')" class="text-left px-3 py-3 font-semibold border-l-2 border-transparent">Звонки</Link>
                     <Link :href="route('admin.glonass.index')" class="text-left px-3 py-3 font-semibold border-l-2 border-transparent">ГЛОНАСС</Link>
                     <Link v-for="tab in groups" :key="tab.key" :href="groupUrl(tab.key)" :aria-current="group === tab.key ? 'page' : undefined"
                           class="text-left px-3 py-3 font-semibold border-l-2" :class="group === tab.key ? 'border-primary text-primary bg-gray-50' : 'border-transparent hover:bg-gray-50'">{{ tab.label }}</Link>

@@ -9,6 +9,14 @@ Route::get('/', fn () => redirect(route('incidents.dashboard')));
 
 Route::get('/dashboard', fn () => redirect(route('incidents.dashboard')))->middleware(['auth', 'verified'])->name('dashboard');
 
+Route::get('/training-recordings/{file}', function (string $file) {
+    abort_unless(\Illuminate\Support\Facades\Auth::guard('web')->check() || \Illuminate\Support\Facades\Auth::guard('admin')->check(), 403);
+    abort_unless(preg_match('/^[a-zA-Z0-9]+\.[a-zA-Z0-9]+$/', $file), 404);
+    $disk = \Illuminate\Support\Facades\Storage::disk('local');
+    abort_unless($disk->exists('training-recordings/'.$file), 404);
+    return response()->file($disk->path('training-recordings/'.$file));
+})->name('training.recording');
+
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');

@@ -20,7 +20,8 @@
 /storage/*.key
 /storage/pail
 /vendor
-/docs
+/docs/*
+!/docs/calls.md
 /tmp
 /.osp
 Homestead.json

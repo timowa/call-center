@@ -1,14 +1,20 @@
 <script setup>
-import {computed, onMounted, ref} from 'vue';
+import {computed, onMounted, onBeforeUnmount, watch, ref} from 'vue';
 import {usePage} from '@inertiajs/vue3';
-const props = defineProps(['incident', 'session', 'autoplay']);
+import {nowInTimezone} from '@/Utils/dateTime.js';
+const props = defineProps(['incident', 'session', 'autoplay', 'hungUp']);
 const page = usePage();
 const player = ref();
-const created = props.incident.created_at || props.session?.created_at || new Date().toLocaleString('ru-RU');
+const created = computed(() => {
+    const value = props.incident.created_at || props.session?.created_at || nowInTimezone(page.props.timezone);
+    return String(value).replace('T', ' ').slice(0, 19);
+});
 const recipient = computed(() => props.incident.user?.uid ?? page.props.auth.user.uid);
 // Manual calls use the bundled training recording, never a real call recording.
 const source = computed(() => props.session?.kind === 'call' ? props.session.content : '/training/demo-1.wav');
-onMounted(() => { if (props.autoplay) player.value?.play().catch(() => {}); });
+onMounted(() => { if (props.autoplay && !props.hungUp) player.value?.play().catch(() => {}); });
+watch(() => props.hungUp, value => { if (value) { player.value?.pause(); if (player.value) player.value.currentTime = 0; } });
+onBeforeUnmount(() => player.value?.pause());
 </script>
 <template>
     <section class="text-sm">
@@ -23,7 +29,7 @@ onMounted(() => { if (props.autoplay) player.value?.play().catch(() => {}); });
                 </div>
                 <p v-if="!session" class="text-xs text-gray-500">Учебная запись</p>
             </div>
-            <audio ref="player" :src="source" controls preload="metadata" class="w-full border-t" />
+            <audio ref="player" :src="source" :controls="hungUp || !session" preload="metadata" class="w-full border-t" />
         </div>
     </section>
 </template>

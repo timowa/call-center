@@ -26,7 +26,7 @@ class SmsController extends Controller
         $this->find($id);
         $row = DB::table('training_scenarios')->find($id);
         return Inertia::render('Admin/SmsEdit', ['adminLogin' => Auth::guard('admin')->user()->login,
-            'scenario' => ['id' => $row->id, 'name' => $row->name, 'messages' => preg_split('/\R/u', trim($row->content))]]);
+            'scenario' => ['id' => $row->id, 'name' => $row->name, 'target_role' => $row->target_role, 'messages' => preg_split('/\R/u', trim($row->content))]]);
     }
 
     public function store(Request $request)
@@ -60,10 +60,11 @@ class SmsController extends Controller
     {
         $data = $request->validate([
             'name' => 'required|string|max:255',
+            'target_role' => 'sometimes|required|in:cov_112,op_01,edds,gas',
             'messages' => 'required|array|min:1|max:100',
             'messages.*' => ['required', 'string', 'max:2000', 'not_regex:/[\r\n]/'],
         ], ['name.required' => 'Укажите тему обращения.', 'messages.required' => 'Добавьте хотя бы одно СМС.',
             'messages.*.required' => 'Введите текст СМС.', 'messages.*.not_regex' => 'Каждое СМС должно быть в отдельном поле.']);
-        return ['name' => $data['name'], 'content' => implode("\n", $data['messages'])];
+        return (isset($data['target_role']) ? ['target_role' => $data['target_role']] : []) + ['name' => $data['name'], 'content' => implode("\n", $data['messages'])];
     }
 }
