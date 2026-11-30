@@ -12,6 +12,7 @@ use Tests\TestCase;
 class IncidentPhoneTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Support\RequiredCardFields;
 
     protected function setUp(): void
     {
@@ -30,7 +31,7 @@ class IncidentPhoneTest extends TestCase
     private function incident(): Incident
     {
         $this->actingAs($this->operator('cov_112'));
-        $this->post(route('incidents.store'), [
+        $this->post(route('incidents.store'), [...$this->requiredCardFields(),
             'call_type_id' => 4, 'incoming_number' => '7000', 'services' => [1, 4],
             'fireReport' => [], 'eddsReport' => [],
             'applicant_info' => ['lastname' => 'Иванов', 'street' => 'Мира', 'phone' => '7000'],

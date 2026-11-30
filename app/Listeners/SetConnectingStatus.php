@@ -26,9 +26,9 @@ class SetConnectingStatus
                     $viewed = true;
                 }
             }
-            if ($viewed && $incident->condition === Condition::CONNECTING) {
-                $incident->condition = Condition::WATCHING;
-                $incident->save();
+            if ($viewed) {
+                $incident->unsetRelations();
+                $incident->updateCondition();
             }
             $event->incident->refresh();
         });

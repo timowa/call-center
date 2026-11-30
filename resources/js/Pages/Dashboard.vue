@@ -82,7 +82,7 @@ const tabs = [
 
 <template>
     <Head title="Dashboard" />
-    <AuthenticatedLayout>
+    <AuthenticatedLayout @hangup="stopAlarm(); showAlarmOverlay = false; startPolling()">
 
         <template #top-content>
             <div class="flex gap-6">
@@ -152,7 +152,7 @@ const tabs = [
         <Teleport to="body">
             <Transition name="fade">
                 <div v-if="showAlarmOverlay"
-                     class="fixed inset-0 z-[9999] bg-black/90 flex flex-col items-center justify-center backdrop-blur-sm"
+                     class="fixed inset-0 left-[10%] z-[9999] bg-black/90 flex flex-col items-center justify-center backdrop-blur-sm"
                 >
                     <div class="relative">
                         <div class="absolute inset-0 bg-red-600 rounded-full animate-ping opacity-25"></div>

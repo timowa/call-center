@@ -27,7 +27,7 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'uid' => ['required', 'string', 'digits:6'],
+            'uid' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string'],
         ];
     }

@@ -36,10 +36,6 @@ class DepartmentTransitionController extends Controller
             $stages->save($report, [$row], $request->user());
             event(new FireReportUpdated($report));
             $incident->unsetRelations();
-            if (!$incident->eddsReport()->exists() && !$incident->gasReport()->exists()) {
-                $incident->condition = $incident->fireReport->condition;
-                $incident->save();
-            }
             event(new IncidentUpdated($incident));
             return response()->json([
                 'row' => collect($stages->rows($report))->firstWhere('department_id', $data['department_id']),

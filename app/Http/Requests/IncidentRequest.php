@@ -41,8 +41,19 @@ class IncidentRequest extends FormRequest
             : $this->user()->can('create', Incident::class);
     }
 
+    public function isQuickCallAction(): bool
+    {
+        if ($this->route('id') || $this->integer('source_id') !== \App\SourceType::CALL->value) return false;
+        $action = $this->input('actionType');
+        $types = ['help' => CallType::HELP, 'false' => CallType::FALSE, 'child' => CallType::CHILD];
+        return is_string($action) && isset($types[$action]) && $this->integer('call_type_id') === $types[$action]->value;
+    }
+
     public function rules(): array
     {
+        $requiredCardField = $this->isQuickCallAction()
+            ? ['nullable']
+            : [$this->route('id') ? 'sometimes' : 'required', 'required'];
         $rules = [
             'applicant_info' => ['sometimes', 'nullable', 'array'],
             'applicant_info.phone' => ['sometimes', 'nullable', 'string'],
@@ -51,8 +62,11 @@ class IncidentRequest extends FormRequest
             'complete_service' => ['nullable', Rule::in(['01', 'edds', 'gas'])],
             'source_id' => ['sometimes', 'integer', Rule::enum(\App\SourceType::class)],
             'call_type_id' => ['required', Rule::enum(CallType::class)],
-            'district_id' => ['nullable', 'integer', 'exists:districts,id'],
-            'incoming_number' => ['required_without:id'],
+            'incident_type_id' => [...$requiredCardField, 'integer', 'exists:incident_types,id'],
+            'apartment_number' => ['nullable', 'regex:/^[0-9]+$/', 'integer', 'min:0', 'max:2147483647'],
+            'eddsReport.elimination_datetime' => ['nullable', 'date_format:Y-m-d H:i:s'],
+            'district_id' => [...$requiredCardField, 'integer', 'exists:districts,id'],
+            'incoming_number' => [$this->route('id') ? 'sometimes' : 'required'],
             'services' => ['sometimes', 'array'],
             'services.*' => ['integer', 'distinct', Rule::enum(Service::class)],
             'fireReport' => ['sometimes', 'nullable', 'array'],
@@ -103,6 +117,13 @@ class IncidentRequest extends FormRequest
             $action = $this->input('actionType');
             $type = CallType::from((int) $this->input('call_type_id'));
             $quick = ['help' => CallType::HELP, 'false' => CallType::FALSE, 'child' => CallType::CHILD];
+            $defaultType = $this->user()->defaultCallType();
+            $existingType = $this->route('id') ? Incident::findOrFail($this->route('id'))->call_type_id : null;
+            $quickCall = isset($quick[$action ?? '']) && $type === $quick[$action] && $this->integer('source_id', 1) === 2;
+            if ($defaultType && $type !== $defaultType && $type !== $existingType && !$quickCall) {
+                $validator->errors()->add('call_type_id', 'Тип вызова недоступен для роли пользователя.');
+            }
+
             if ($action && $this->route('id')) $validator->errors()->add('actionType', 'Действие создания недоступно для существующей карточки.');
             if (isset($quick[$action ?? '']) && ($type !== $quick[$action] || $this->integer('source_id', 1) !== 2)) $validator->errors()->add('actionType', 'Быстрое действие доступно только при принятом звонке с соответствующим типом вызова.');
             if ($action === 'transfer' && !$type->hasRelatedService()) $validator->errors()->add('actionType', 'Выберите профильный тип вызова.');

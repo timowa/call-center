@@ -10,7 +10,7 @@ Illuminate\Support\Facades\Artisan::call('db:seed', ['--class'=>Database\Seeders
 Illuminate\Support\Facades\Artisan::call('db:seed', ['--class'=>Database\Seeders\RolesAndPermissionsSeeder::class,'--force'=>true]);
 Illuminate\Support\Facades\Artisan::call('db:seed', ['--class'=>Database\Seeders\TrainingScenarioSeeder::class,'--force'=>true]);
 foreach (['cov_112'=>[900001,null], 'op_01'=>[900002,4], 'edds'=>[900003,8], 'gas'=>[900004,7]] as $role=>[$uid,$type]) {
- $user=App\Models\User::factory()->create(['uid'=>$uid,'name'=>'Учебный '.$role,'password'=>Illuminate\Support\Facades\Hash::make('ui-review-only'),'call_type_id'=>$type]);
+ $user=App\Models\User::factory()->create(['uid'=>$uid,'name'=>'Учебный '.$role,'password'=>Illuminate\Support\Facades\Hash::make('ui-review-only')]);
  $user->assignRole($role);
 }
 $card=new App\Models\Incident(['call_type_id'=>4,'incoming_number'=>'Учебный','description'=>'Проверочная карточка','street'=>'Учебная улица','district_id'=>App\Models\District::value('id')]);

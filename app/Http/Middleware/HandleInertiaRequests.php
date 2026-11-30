@@ -50,7 +50,7 @@ class HandleInertiaRequests extends Middleware
                     'name' => $user->name,
                     'uid' => $user->uid,
                     'area_id' => $user->area_id,
-                    'call_type_id' => $user->call_type_id,
+                    'default_call_type_id' => $user->defaultCallType()?->value,
                     'permissions' => $user->getAllPermissions()->pluck('name'),
                     'roles' => $user->getRoleNames()
                 ] : null,

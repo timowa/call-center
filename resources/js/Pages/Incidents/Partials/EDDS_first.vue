@@ -13,7 +13,7 @@ defineProps(['form']);
     <FormField label="Сообщение" type="textarea" :col-span="2"  :vertical="true" v-model="form.message"/>
     <FormField label="Дополнительная информация по объекту" type="textarea" :col-span="2"  :vertical="true" v-model="form.additional_info"/>
     <div class="grid grid-cols-3 gap-6 items-end" >
-        <FormField label="Контрольное время устранения" :vertical="true" :col-span="2" v-model="form.elimination_datetime"/>
+        <FormField label="Контрольное время устранения" type="datetime" :vertical="true" :col-span="2" v-model="form.elimination_datetime"/>
         <FormField label="Консультация" type="checkbox" :col-span="1" v-model="form.is_consultation"/>
     </div>
 </FormGroup>

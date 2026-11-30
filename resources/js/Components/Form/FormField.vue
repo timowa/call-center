@@ -66,7 +66,6 @@ const inputClasses = computed(()=>{
     return {
         'col-start-2': true,
         [colEnd[props.colSpan]]: true,
-        'shadow-red-700 shadow-md': !!props.error
     }
 });
 const display = computed(()=>{
@@ -85,9 +84,9 @@ const display = computed(()=>{
 </script>
 
 <template>
-    <div class="align-center text-13 " :class="display">
+    <div class="align-center text-13 " :class="[display, {'validation-field-error': !!error}]">
         <InputLabel v-bind="$attrs" v-if="$attrs.label && !isCheckbox && !isTable"/>
-        <component v-bind="$attrs" :is="inputs[type]"  class="flex-shrink-0" :class="inputClasses">
+        <component v-bind="$attrs" :is="inputs[type]"  class="flex-shrink-0" :class="inputClasses" :aria-invalid="!!error || undefined" :title="error || undefined">
             <template v-for="(_, name) in $slots" #[name]="slotProps">
                 <slot :name="name" v-bind="slotProps || {}" />
             </template>
@@ -99,5 +98,13 @@ const display = computed(()=>{
 </template>
 
 <style scoped>
-
+.validation-field-error :deep(input:not(.vs__search)),
+.validation-field-error :deep(textarea),
+.validation-field-error :deep(select),
+.validation-field-error :deep(.vs__dropdown-toggle),
+.validation-field-error :deep(button:not(.vs__clear)) {
+    border-color: #dc2626 !important;
+    background-color: #fee2e2 !important;
+}
+.validation-field-error :deep(label) { color: #b91c1c; }
 </style>

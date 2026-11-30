@@ -140,6 +140,10 @@ onMounted(function () {
     position: sticky;
     top: 0;
     z-index: 10;
+    background-color: white;
+}
+:deep(.border-collapse) th {
+    background-color: white;
 }
 :deep(.border-collapse) th,
 :deep(.border-collapse) td {

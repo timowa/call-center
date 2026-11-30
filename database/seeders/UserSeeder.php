@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\CallType;
 use App\Models\Area;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -22,7 +21,6 @@ class UserSeeder extends Seeder
             'uid' => 100001,
             'password' => Hash::make('123456'),
             'area_id' => null,
-            'call_type_id' => null,
         ]);
         $cov->assignRole('cov_112');
 
@@ -32,7 +30,6 @@ class UserSeeder extends Seeder
                 'uid' => 200002,
                 'password' => Hash::make('123456'),
                 'area_id' => $areaCentral->id,
-                'call_type_id' => CallType::FIREFIGHTERS
             ]);
             $op01->assignRole('op_01');
         }
@@ -43,7 +40,6 @@ class UserSeeder extends Seeder
                 'uid' => 300003,
                 'password' => Hash::make('123456'),
                 'area_id' => $areaCentral->id,
-                'call_type_id' => CallType::EDDS
             ]);
             $edds->assignRole('edds');
         }

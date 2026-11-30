@@ -59,7 +59,7 @@ class SaveIncident
                     abort_unless($field === 'description' && $user->can('ukio.edit-description'), 403);
                 }
             }
-            if ($user->area_id && (!$id || $incident->isDirty('district_id'))) {
+            if ($user->area_id && (!$id || $incident->isDirty('district_id')) && !(!$incident->district_id && $request->isQuickCallAction())) {
                 abort_unless((int) District::find($incident->district_id)?->area_id === (int) $user->area_id, 403);
             }
             if (!$id) $incident->user()->associate($user);
@@ -112,11 +112,7 @@ class SaveIncident
             if ($stagesChanged) {
                 event(new FireReportUpdated($incident->fireReport));
                 $incident->unsetRelations();
-                // Mixed-service aggregation remains unchanged pending customer agreement.
-                if (!$incident->eddsReport()->exists() && !$incident->gasReport()->exists()) {
-                    $incident->condition = $incident->fireReport->condition;
-                    $incident->save();
-                }
+
             }
             if ($complete) {
                 $relations = ['01' => 'fireReport', 'edds' => 'eddsReport', 'gas' => 'gasReport'];
@@ -128,6 +124,8 @@ class SaveIncident
                 $incident->unsetRelations();
             }
             if ($id && ($stagesChanged || $complete)) event(new IncidentUpdated($incident));
+            $incident->unsetRelations();
+            $incident->updateCondition();
             return $incident;
         });
     }

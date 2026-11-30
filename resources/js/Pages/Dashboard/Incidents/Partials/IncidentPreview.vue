@@ -31,18 +31,18 @@ const previewData = computed(() => {
         {'title': 'Тип вызова', 'ref': selectedIncident.value.call_type},
         {'title': 'Номер звонящего', 'ref': selectedIncident.value.incoming_number},
         {'title': 'Набранный номер', 'ref': selectedIncident.value.dialed_number},
-        {'title': 'Район', 'ref': ''},
-        {'title': 'Округ', 'ref': ''},
-        {'title': 'Улица происшествия', 'ref': ''},
-        {'title': 'Район города', 'ref': ''},
+        {'title': 'Район', 'ref': selectedIncident.value.area_name},
+        {'title': 'Округ', 'ref': selectedIncident.value.district_name},
+        {'title': 'Улица происшествия', 'ref': selectedIncident.value.street},
+        {'title': 'Район города', 'ref': selectedIncident.value.district_of_city},
         {'title': 'Фамилия звонившего', 'ref': selectedIncident.value.applicant_info?.lastname},
-        {'title': 'Контакный телефон', 'ref': selectedIncident.value.applicant_info?.phone},
+        {'title': 'Контактный телефон', 'ref': selectedIncident.value.applicant_info?.phone},
         {'title': 'Дата рождения', 'ref': selectedIncident.value.applicant_info?.birthday},
         {'title': 'Описание происшествия', 'ref': selectedIncident.value.description},
     ]
 });
 const openWindow = function(url) {
-    window.open(url, '_blank')
+    window.open(url, '_blank', 'noopener,noreferrer')
 }
 </script>
 
@@ -54,15 +54,16 @@ const openWindow = function(url) {
         <div class="pt-6">
             <div
                 v-for="data in previewData"
+                :key="data.title"
                 class="grid grid-cols-2">
                 <div class="text-grey-350 text-sm">{{ data.title }}</div>
                 <div v-if="data.key === 'condition'">
                     <div class="flex items-center gap-2 text-sm">
-                        <div :class="['w-2 h-2 rounded-sm', getConditionColor(data.ref)]"></div>
+                        <div v-if="data.ref != null && data.ref !== ''" :class="['w-2 h-2 rounded-sm', getConditionColor(data.ref)]"></div>
                         {{ getConditionLabel(data.ref) }}
                     </div>
                 </div>
-                <div class="text-sm" v-else>{{ data.ref }}</div>
+                <div class="text-sm whitespace-pre-wrap break-words min-w-0" v-else>{{ data.ref }}</div>
             </div>
             <div v-if="selectedIncident !== null" class="mt-6">
                 <div class="grid grid-cols-4 gap-3">

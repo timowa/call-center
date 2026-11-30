@@ -27,7 +27,7 @@ class IncidentsController extends Controller
             $incident->incoming_number = fake()->numerify('7##########');
         }
 
-        return Inertia::render('Incidents/Edit', ['incident' => $incident, 'sourceType' => $sourceType, 'mode' => 'create']);
+        return Inertia::render('Incidents/Edit', ['suggestedNumber' => (Incident::max('id') ?? 0) + 1, 'incident' => $incident, 'sourceType' => $sourceType, 'mode' => 'create']);
     }
 
     public function createInstant()
@@ -110,10 +110,11 @@ class IncidentsController extends Controller
             'incident' => $available->pluck('street')->filter()->unique()->sort()->values(),
             'applicant' => $available->pluck('applicant_info.street')->filter()->unique()->sort()->values(),
         ];
-        $incidents = Incident::scopeArea()->scopeUser()->select(['id','created_at', 'user_id', 'call_type_id', 'incoming_number', 'district_id','condition'])
+        $incidents = Incident::scopeArea()->scopeUser()->select(['id','created_at', 'user_id', 'call_type_id', 'incoming_number', 'district_id','condition', 'source_id', 'street', 'district_of_city', 'applicant_info', 'description'])
             ->with([
                 'user:id,name',
-                'district:id,name',
+                'district:id,name,area_id',
+                'district.area:id,name',
                 'fireReport:id,condition,incident_id',
                 'eddsReport:id,condition,incident_id',
                 'gasReport:id,condition,incident_id',
@@ -170,7 +171,13 @@ class IncidentsController extends Controller
                 'id' => $incident->id,
                 'datetime' => $incident->created_at->toDateTimeString(),
                 'creator' => $incident->user->name ?? 'Система',
-                'operator' => '33 22 11',
+                'operator' => $incident->user?->name,
+                'source' => SourceType::tryFrom((int) $incident->source_id)?->label(),
+                'area_name' => $incident->district?->area?->name,
+                'street' => $incident->street,
+                'district_of_city' => $incident->district_of_city,
+                'applicant_info' => $incident->applicant_info,
+                'description' => $incident->description,
                 'condition' => $condition,
                 'call_type' => $incident->call_type_id->label(),
                 'incoming_number' => $incident->incoming_number,

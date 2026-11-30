@@ -14,6 +14,7 @@ use Tests\TestCase;
 class IncidentDepartmentsTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Support\RequiredCardFields;
 
     protected function setUp(): void
     {
@@ -39,7 +40,7 @@ class IncidentDepartmentsTest extends TestCase
 
     private function createIncident(array $rows = [], array $report = []): Incident
     {
-        $this->post(route('incidents.store'), [
+        $this->post(route('incidents.store'), [...$this->requiredCardFields(),
             'call_type_id' => 4, 'incoming_number' => '70000000000', 'services' => [1],
             'fireReport' => array_merge(['departments' => $rows], $report),
         ])->assertRedirect()->assertSessionHasNoErrors();
@@ -158,7 +159,7 @@ class IncidentDepartmentsTest extends TestCase
         $this->save($incident, [$row])->assertSessionHasNoErrors();
         foreach (DepartmentStages::FIELDS as $field) $this->assertNull(DB::table('department_fire_report')->value($field));
         $this->actingAs($this->operator('cov_112'));
-        $this->post(route('incidents.store'), ['call_type_id' => 1, 'incoming_number' => '7000', 'services' => []])->assertSessionHasNoErrors();
+        $this->post(route('incidents.store'), [...$this->requiredCardFields(), 'call_type_id' => 1, 'incoming_number' => '7000', 'services' => []])->assertSessionHasNoErrors();
         $plain = Incident::latest('id')->first();
         $this->put(route('incidents.update', $plain->id), ['id' => $plain->id, 'call_type_id' => 1, 'fireReport' => ['id' => null, 'departments' => []]])->assertSessionHasNoErrors();
         $this->assertNull($plain->fresh()->fireReport);
@@ -187,7 +188,7 @@ class IncidentDepartmentsTest extends TestCase
         $this->assertDatabaseHas('department_fire_report', ['requested_at' => now()->format('Y-m-d H:i:s')]);
         $this->actingAs($this->operator('gas'));
         $count = Incident::count();
-        $this->post(route('incidents.store'), ['call_type_id' => 4, 'incoming_number' => '7000', 'services' => [1], 'fireReport' => ['departments' => [$this->row()]]])->assertForbidden();
+        $this->post(route('incidents.store'), [...$this->requiredCardFields(), 'call_type_id' => 7, 'incoming_number' => '7000', 'services' => [1], 'fireReport' => ['departments' => [$this->row()]]])->assertForbidden();
         $this->assertSame($count, Incident::count());
     }
 

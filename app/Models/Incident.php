@@ -87,7 +87,7 @@ class Incident extends Model
         }
     }
 
-    public function updateCondition(): void
+    public function updateCondition(bool $persist = true): void
     {
         $activeConditions = collect([
             $this->fireReport?->condition,
@@ -97,12 +97,12 @@ class Incident extends Model
 
         if ($activeConditions->isEmpty()) return;
 
-        $newCondition = collect(Condition::cases())
+        $newCondition = collect([Condition::REQUEST, Condition::CONNECTING, Condition::WATCHING, Condition::RESPONSE, Condition::AT_WORK, Condition::DONE])
             ->first(fn($case) => $activeConditions->contains($case));
 
         if ($newCondition && $this->condition !== $newCondition) {
             $this->condition = $newCondition;
-            $this->save();
+            if ($persist) $this->save();
         }
     }
 

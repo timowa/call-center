@@ -14,6 +14,7 @@ use Tests\TestCase;
 class CustomerChangesTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Support\RequiredCardFields;
 
     protected function setUp(): void
     {
@@ -31,7 +32,7 @@ class CustomerChangesTest extends TestCase
 
     private function createCard(array $extra = []): Incident
     {
-        $this->post(route('incidents.store'), array_merge([
+        $this->post(route('incidents.store'), array_merge([...$this->requiredCardFields(),
             'incoming_number' => '7000', 'call_type_id' => 4, 'services' => [1, 4, 6],
             'description' => 'Исходное описание',
         ], $extra))->assertRedirect()->assertSessionHasNoErrors();
@@ -49,10 +50,10 @@ class CustomerChangesTest extends TestCase
             $this->actingAs($this->operator($role));
             $this->assertSame(Condition::CONNECTING, $card->fresh()->$relation->condition);
             $this->get(route('incidents.edit', $card))->assertOk();
-            $this->assertSame(Condition::WATCHING, $card->fresh()->condition);
+            $this->assertSame($role === 'gas' ? Condition::WATCHING : Condition::CONNECTING, $card->fresh()->condition);
             $this->assertSame(Condition::WATCHING, $card->fresh()->$relation->condition);
             $this->get(route('incidents.edit', $card))->assertOk();
-            $this->assertSame(Condition::WATCHING, $card->fresh()->condition);
+            $this->assertSame($role === 'gas' ? Condition::WATCHING : Condition::CONNECTING, $card->fresh()->condition);
         }
         $card->condition = Condition::AT_WORK;
         $card->save();
@@ -127,7 +128,7 @@ class CustomerChangesTest extends TestCase
         $this->put($route, $payload)->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame(Condition::DONE, $card->fresh()->eddsReport->condition);
         $this->assertEquals($payload['eddsReport']['responses'], $card->fresh()->eddsReport->responses);
-        $this->assertSame(Condition::WATCHING, $card->fresh()->condition);
+        $this->assertSame(Condition::CONNECTING, $card->fresh()->condition);
     }
 
     public function test_gas_round_trip_permissions_and_old_edds_are_preserved(): void
@@ -223,7 +224,7 @@ class CustomerChangesTest extends TestCase
             $this->assertSame($ids[0], $ids[2]); $this->assertNotSame($ids[0], $ids[1]);
             $card = $this->createCard(['source_id' => $source, 'training_session_id' => $session->id]);
             $count = Incident::count();
-            $this->post(route('incidents.store'), ['call_type_id' => 4, 'incoming_number' => '7000', 'training_session_id' => $session->id])->assertRedirect();
+            $this->post(route('incidents.store'), [...$this->requiredCardFields(), 'call_type_id' => 4, 'incoming_number' => '7000', 'training_session_id' => $session->id])->assertRedirect();
             $this->assertSame($count, Incident::count());
             $this->get(route('incidents.edit', $card))->assertInertia(fn (Assert $p) => $p->where('incident.training_session.id', $session->id)->where('incident.training_session.content', $session->content)->where('incident.source_id', $source));
             $other = $this->operator('cov_112'); $this->actingAs($other);
@@ -283,14 +284,14 @@ class CustomerChangesTest extends TestCase
     public function test_cov_save_rejects_dom_event_action_and_preserves_neighbor_reports(): void
     {
         $this->actingAs($this->operator('cov_112'));
-        $this->post(route('incidents.store'), ['call_type_id' => 4, 'incoming_number' => '7000', 'actionType' => ['isTrusted' => true]])->assertSessionHasErrors('actionType');
+        $this->post(route('incidents.store'), [...$this->requiredCardFields(), 'call_type_id' => 4, 'incoming_number' => '7000', 'actionType' => ['isTrusted' => true]])->assertSessionHasErrors('actionType');
         $card = $this->createCard(['actionType' => 'transfer']);
         $before = $card->fireReport->getAttributes();
         $this->put(route('incidents.update', $card), ['id' => $card->id, 'call_type_id' => 4, 'description' => 'Исправлено', 'fireReport' => $before])->assertSessionHasNoErrors();
         $this->assertSame('Исправлено', $card->fresh()->description);
         $this->assertSame($before, $card->fresh()->fireReport->getAttributes());
-        $this->post(route('incidents.store'), ['call_type_id' => 3, 'incoming_number' => '7000', 'actionType' => 'transfer'])->assertSessionHasErrors('actionType');
-        $this->post(route('incidents.store'), ['call_type_id' => 1, 'incoming_number' => '7000', 'source_id' => 2, 'actionType' => 'false'])->assertSessionHasNoErrors();
+        $this->post(route('incidents.store'), [...$this->requiredCardFields(), 'call_type_id' => 3, 'incoming_number' => '7000', 'actionType' => 'transfer'])->assertSessionHasErrors('actionType');
+        $this->post(route('incidents.store'), [...$this->requiredCardFields(), 'call_type_id' => 1, 'incoming_number' => '7000', 'source_id' => 2, 'actionType' => 'false'])->assertSessionHasNoErrors();
         $this->assertSame(Condition::DONE, Incident::latest('id')->first()->condition);
     }
 }

@@ -43,7 +43,7 @@ class TrainingController extends Controller {
   $session = TrainingSession::findOrFail($id); $this->authorizeSession($session,$request);
   if ($session->incident_id) return redirect()->route('incidents.edit',$session->incident_id);
   $source = match($session->kind) { 'call'=>SourceType::CALL, 'sms'=>SourceType::SMS, 'glonass'=>SourceType::GLONASS };
-  return Inertia::render('Incidents/Edit',['mode'=>'create','incident'=>['source_id'=>$source->value,'incoming_number'=>'Учебный вызов','training_session'=>$session]]);
+  return Inertia::render('Incidents/Edit',['suggestedNumber'=>(Incident::max('id') ?? 0)+1,'mode'=>'create','incident'=>['source_id'=>$source->value,'incoming_number'=>'Учебный вызов','training_session'=>$session]]);
  }
  public function reply(Request $request, int $id) {
   $data=$request->validate(['request_key'=>'required|uuid','text'=>'required|string|max:2000']);

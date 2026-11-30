@@ -18,49 +18,13 @@ provide('viewMode', viewMode);
 const protectedFields = computed(() => viewMode.value || !userHasPermissionTo(props.createMode ? 'ukio.create' : 'ukio.edit'));
 const descriptionReadonly = computed(() => viewMode.value || (!props.createMode && !userHasPermissionTo('ukio.edit') && !userHasPermissionTo('ukio.edit-description')));
 const {callTypes, incidentTypes, areas, districts, services, sources, urban_objects, emergency_types} = inject('directories');
-const checkedCallTypeServiceId = ref(null);
-watch(
-    () => props.form.call_type_id,
-    (newCallType, oldCallType) => {
-        if (protectedFields.value || (!props.createMode && oldCallType === undefined)) return;
-        if (checkedCallTypeServiceId.value !== null) {
-            const oldIndex = props.form.services.indexOf(checkedCallTypeServiceId.value);
-            if (oldIndex !== -1) {
-                props.form.services.splice(oldIndex, 1);
-            }
-            checkedCallTypeServiceId.value = null;
-        }
-
-        if (!newCallType) return;
-
-        const callTypeData = callTypes.find((ct) => ct.id === newCallType);
-        if (!callTypeData || !callTypeData.has_service) return;
-
-        const serviceId = callTypeData.service_id;
-
-        if (!props.form.services.includes(serviceId)) {
-            props.form.services.push(serviceId);
-        }
-
-        if (serviceId === page.props.constants.services.FIREFIGHTERS) {
-            FireReportDirectories.fetchFireDirectories()
-        }
-
-        checkedCallTypeServiceId.value = serviceId;
-
-    },
-    { immediate: true }
-);
-
-watch(
-    () => props.form.services,
-    (newServices) => {
-        if (newServices.includes(page.props.constants.services.FIREFIGHTERS)) {
-            FireReportDirectories.fetchFireDirectories()
-        }
-    },
-    { deep: true }
-);
+const checkedCallTypeServiceId = computed(() => {
+    const type = callTypes.find(type => type.id === props.form.call_type_id);
+    return type?.has_service ? type.service_id : null;
+});
+watch(() => props.form.services.includes(page.props.constants.services.FIREFIGHTERS), (connected) => {
+    if (connected) FireReportDirectories.fetchFireDirectories();
+}, {immediate: true});
 
 const filteredDistricts = computed(() => {
     if (!props.form.area_id) {
@@ -105,15 +69,15 @@ watch(() => coordsService.coordinates.value, (newCoords) => {
     <Block>
         <fieldset :disabled="protectedFields">
         <FormGroup title="Информация" :cols="6">
-            <FormField label="№ карточки" v-model="form.id" :readonly="true" />
+            <FormField label="№ карточки" :model-value="createMode ? form.suggested_number : form.id" :readonly="true" />
             <FormField label="Время обработки" v-model="form.processing_time" :readonly="true"  :text-align="'right'"/>
             <FormField label="Входящий номер" v-model="form.incoming_number" :readonly="true"  :text-align="'right'" />
             <FormField label="Дата обращения" v-model="form.created_at.date" :readonly="true"  />
             <FormField label="Время регистрации" v-model="form.created_at.time" :readonly="true"  :text-align="'right'" />
             <FormField label="Создатель" v-model="form.creator" :readonly="true"  :text-align="'right'" />
-            <FormField :readonly="protectedFields" :auto-select="createMode" label="Тип происшествия" type="select" v-model="form.incident_type_id" :col-span="4" :grid-col="4" :options="incidentTypes"/>
+            <FormField :readonly="protectedFields" :auto-select="createMode" label="Тип происшествия" :error="form.errors.incident_type_id" type="select" v-model="form.incident_type_id" :col-span="4" :grid-col="4" :options="incidentTypes"/>
             <FormField :auto-select="createMode" label="Источник" v-model="form.source_id" type="select" :options="sources"  :text-align="'right'" :readonly="true"/>
-            <FormField :readonly="protectedFields" :auto-select="createMode" label="Тип вызова" :class="createMode ? 'call-type-required' : ''"
+            <FormField :readonly="protectedFields" :auto-select="createMode" label="Тип вызова" :class="!form.call_type_id ? 'call-type-required' : ''"
                        type="select"
                        v-model="form.call_type_id"
                        :options="callTypes"
@@ -138,10 +102,10 @@ watch(() => coordsService.coordinates.value, (newCoords) => {
             </div>
         </FormGroup>
         <FormGroup title="Место происшествия" :cols="6">
-            <FormField :readonly="protectedFields" :auto-select="createMode" type="select" v-model="form.area_id" label="Район" :options="areas"/>
+            <FormField :readonly="protectedFields" :auto-select="createMode" type="select" v-model="form.area_id" :error="!form.area_id ? form.errors.district_id : undefined" label="Район" :options="areas"/>
             <FormField :readonly="protectedFields" :auto-select="createMode" type="select"
                        v-model="form.district_id"
-                       label="Округ"
+                       label="Округ" :error="form.errors.district_id"
                        :text-align="'right'"
                        :options="filteredDistricts"
             />
@@ -155,19 +119,19 @@ watch(() => coordsService.coordinates.value, (newCoords) => {
                 :text-align="'right'"/>
             <InputLabel label="Дом"/>
             <div class="grid grid-cols-5 gap-2">
-                <TextInput v-model="form.house_number" class="col-span-2"/>
-                <FormField v-model="form.corpus_number" label="Корп." :col-span="3" :text-align="'right'"/>
+                <TextInput v-model="form.house_number" digits-only class="col-span-2"/>
+                <FormField v-model="form.corpus_number" digits-only label="Корп." :col-span="3" :text-align="'right'"/>
             </div>
             <InputLabel label="Квартира" :text-align="'right'"/>
             <div class="grid grid-cols-5 gap-2">
-                <TextInput v-model="form.apartment_number" class="col-span-2"/>
-                <FormField v-model="form.entrance_number" label="Под." :col-span="3" :text-align="'right'"/>
+                <TextInput v-model="form.apartment_number" digits-only class="col-span-2"/>
+                <FormField v-model="form.entrance_number" digits-only label="Под." :col-span="3" :text-align="'right'"/>
             </div>
             <InputLabel label="Код" :text-align="'right'"/>
             <div class="grid grid-cols-5 gap-2">
-                <TextInput v-model="form.entrance_code" class="col-span-1" :text-align="'right'"/>
-                <FormField v-model="form.floor" label="Этаж" :col-span="2" :text-align="'right'"/>
-                <FormField v-model="form.number_of_floors" label="Этажность" :col-span="2" :text-align="'right'"/>
+                <TextInput v-model="form.entrance_code" digits-only class="col-span-1" :text-align="'right'"/>
+                <FormField v-model="form.floor" digits-only label="Этаж" :col-span="2" :text-align="'right'"/>
+                <FormField v-model="form.number_of_floors" digits-only label="Этажность" :col-span="2" :text-align="'right'"/>
             </div>
             <FormField v-model="form.ownership" label="Владение"/>
             <FormField v-model="form.building" label="Строение" :text-align="'right'"/>
@@ -225,12 +189,12 @@ watch(() => coordsService.coordinates.value, (newCoords) => {
                 :text-align="'right'"/>
             <InputLabel label="Дом"/>
             <div class="grid grid-cols-5 gap-2">
-                <TextInput v-model="form.applicant_info.house" class="col-span-2"/>
-                <FormField v-model="form.applicant_info.corpus" label="Корп." :col-span="3" :text-align="'right'"/>
+                <TextInput v-model="form.applicant_info.house" digits-only class="col-span-2"/>
+                <FormField v-model="form.applicant_info.corpus" digits-only label="Корп." :col-span="3" :text-align="'right'"/>
             </div>
             <InputLabel label="Квартира" :text-align="'right'"/>
             <div class="grid grid-cols-5 gap-2">
-                <TextInput v-model="form.applicant_info.apartment" class="col-span-2"/>
+                <TextInput v-model="form.applicant_info.apartment" digits-only class="col-span-2"/>
             </div>
             <FormField v-model="form.applicant_info.coordinates" label="Координаты" :text-align="'right'"/>
             <FormField label="Доп. инфо" v-model="form.applicant_info.additional_info" :col-span="6" :grid-col="6" type="textarea"/>

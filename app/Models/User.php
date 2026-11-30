@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\CallType;
-use Grpc\Call;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -24,7 +23,6 @@ class User extends Authenticatable
         'uid',
         'password',
         'area_id',
-        'call_type_id',
     ];
 
     /**
@@ -45,9 +43,18 @@ class User extends Authenticatable
     {
         return [
             'password' => 'hashed',
-            'call_type_id' => CallType::class,
         ];
     }
+    public function defaultCallType(): ?CallType
+    {
+        // Match the role priority used by the incident form layout.
+        if ($this->hasRole('cov_112')) return null;
+        foreach (['op_01' => CallType::FIREFIGHTERS, 'edds' => CallType::EDDS, 'gas' => CallType::GAS] as $role => $type) {
+            if ($this->hasRole($role)) return $type;
+        }
+        return null;
+    }
+
     public function getRouteKeyName()
     {
         return 'uid';

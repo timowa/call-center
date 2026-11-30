@@ -2,9 +2,12 @@
 <script setup>
 import {Head, Link, router, useForm, usePage} from "@inertiajs/vue3";
 import {computed, onUnmounted, provide, ref, watch, inject} from "vue";
+import {useIncidentServices} from '@/Composables/useIncidentServices.js';
 import UKIOSummary from '@/Pages/Incidents/Partials/UKIOSummary.vue';
 import UKIOToggle from '@/Pages/Incidents/Partials/UKIOToggle.vue';
 import axios from 'axios';
+import IncidentHistory from '@/Pages/Incidents/Partials/IncidentHistory.vue';
+import CallRecording from '@/Pages/Incidents/Partials/CallRecording.vue';
 import TrainingPanel from '@/Pages/Incidents/Partials/TrainingPanel.vue';
 import Gas from '@/Pages/Incidents/Partials/Gas.vue';
 import UKIO from "@/Pages/Incidents/Partials/UKIO.vue";
@@ -22,7 +25,7 @@ import {userHasPermissionTo} from "@/Utils/permissions.js";
 import LinkButton from "@/Components/LinkButton.vue";
 import {getEDDSDefaults} from "@/Utils/EDDSForm.js";
 
-const props = defineProps(['incident', 'fireReportData', 'flash', 'mode', 'canUpdatePhone', 'canUpdate', 'editUkio']);
+const props = defineProps(['incident', 'fireReportData', 'flash', 'mode', 'canUpdatePhone', 'canUpdate', 'editUkio', 'suggestedNumber']);
 const createMode = computed(() => props.mode === 'create');
 const viewMode = computed(() => props.mode === 'view');
 const editMode = computed(() => props.mode === 'edit');
@@ -80,10 +83,10 @@ const filteredDistricts = computed(() => {
 });
 
 const filteredCallTypes = computed(() => {
-    if (isCov.value) {
+    if (!user.value.default_call_type_id) {
         return page.props.dictionaries.callTypes
     }
-    return page.props.dictionaries.callTypes.filter(callType => callType.id === user.value.call_type_id)
+    return page.props.dictionaries.callTypes.filter(callType => callType.id === user.value.default_call_type_id || callType.id === props.incident.call_type_id)
 })
 
 provide('viewMode', formViewMode)
@@ -105,6 +108,7 @@ provide('mapCoordinates', {
 })
 const form = useForm({
     id: props.incident.id ?? 0,
+    suggested_number: props.suggestedNumber ?? null,
     created_at: {
         date: props.incident.created_at_dt?.date ?? '',
         time: props.incident.created_at_dt?.time ?? ''
@@ -113,7 +117,7 @@ const form = useForm({
     incoming_number: props.incident.incoming_number ?? 0,
     condition: props.incident.condition ?? 0,
     creator: props.incident.user?.name ?? user.value.name,
-    call_type_id: props.incident.call_type_id ?? (user.value.call_type_id ?? null),
+    call_type_id: props.incident.call_type_id ?? (user.value.default_call_type_id ?? null),
     services: props.incident.services ?? [],
     incident_type_id: props.incident.type ? props.incident.type.id : null,
     source_id: props.incident.source_id ?? 0,
@@ -172,6 +176,9 @@ const form = useForm({
     complete_service: null,
     actionType: ''
 });
+useIncidentServices(form, () => filteredCallTypes.value,
+    () => !ukioView.value && userHasPermissionTo(createMode.value ? 'ukio.create' : 'ukio.edit'),
+    () => createMode.value);
 const tabs = computed(() => ({
     UKIO: {
         template: UKIO,
@@ -203,9 +210,10 @@ const rightTabs =  computed(() => ({
     },
     ...(training.value?.kind === 'glonass' ? {glonass: {template: '', title: 'ГЛОНАСС'}} : {}),
     history: {
-        template: '',
+        template: IncidentHistory,
         title: 'История'
     },
+    ...(training.value?.kind === 'sms' ? {chat: {template: '', title: 'Чат'}} : {}),
     calls: {
         template: '',
         title: 'Звонки и СМС'
@@ -217,13 +225,17 @@ watch(() => tabs.value[currentTab.value]?.show, (isVisible) => {
         currentTab.value = 'UKIO';
     }
 });
-const currentRightTab = ref(training.value?.kind === 'glonass' ? 'glonass' : training.value ? 'calls' : 'map');
+const currentRightTab = ref(training.value?.kind === 'glonass' ? 'glonass' : training.value?.kind === 'sms' ? 'chat' : training.value ? 'calls' : 'map');
 const createFromCall = computed(() => createMode.value && props.incident.source_id === page.props.constants.sources.CALL);
-const callHungUp = ref(false);
+const callHungUp = ref(!!training.value?.hung_up);
 const hideHangup = computed(() => createFromCall.value && callHungUp.value);
+provide('acceptedCall', computed(() => createFromCall.value && !callHungUp.value));
 
-function hangup() {
+async function hangup() {
     if (createFromCall.value) {
+        if (training.value?.kind === 'call') {
+            await axios.post(route('training.hangup', training.value.id));
+        }
         callHungUp.value = true;
     }
 }
@@ -273,6 +285,9 @@ const submit = (actionType = null) => {
     });
     if (createMode.value) {
         form.actionType = actionType;
+        if (['help', 'false', 'child'].includes(actionType)) {
+            form.clearErrors('incident_type_id', 'district_id');
+        }
         if (actionType === 'help') {
             form.call_type_id = page.props.constants.callTypes.HELP
         } else if (actionType === 'false') {
@@ -306,18 +321,21 @@ const submit = (actionType = null) => {
 }
 
 
-watch(() => form.data(), (newData, oldData) => {
-    Object.keys(newData).forEach(key => {
-        if (newData[key] !== oldData[key]) {
-            form.clearErrors(key);
+const errorTab = (field) => field.startsWith('fireReport') ? 'FIREFIGHTERS'
+    : field.startsWith('eddsReport') ? 'EDDS'
+    : field.startsWith('gasReport') ? 'GAS' : 'UKIO';
+const tabHasErrors = (id) => Object.keys(form.errors).some(field => errorTab(field) === id);
+const valueAt = (data, path) => path.split('.').reduce((value, key) => value?.[key], data);
+// Keep errors visible until the relevant value changes or saving succeeds.
+watch(() => JSON.stringify(form.data()), (next, previous) => {
+    const current = JSON.parse(next);
+    const before = JSON.parse(previous);
+    for (const field of Object.keys(form.errors)) {
+        if (JSON.stringify(valueAt(current, field)) !== JSON.stringify(valueAt(before, field))) {
+            form.clearErrors(field);
         }
-    });
-}, { deep: true });
-watch(() => form.errors, (errors) => {
-    setTimeout(() => {
-        form.clearErrors()
-    }, 3000)
-})
+    }
+});
 </script>
 
 <template>
@@ -340,7 +358,8 @@ watch(() => form.errors, (errors) => {
                     v-for="(tab, id) in tabs"
                     v-show="tab.show && (!vertical || id === 'UKIO')"
                     :active="currentTab === id"
-                    :class="createMode && id === 'UKIO' ? 'text-red-700 bg-red-100' : ''"
+                    :class="{'validation-tab-error': tabHasErrors(id)}"
+                    :aria-invalid="tabHasErrors(id) || undefined"
                     @click="currentTab = id"
                 >
                     <div class="flex items-center gap-2">
@@ -365,7 +384,6 @@ watch(() => form.errors, (errors) => {
         </template>
 
         <form @submit.prevent="(!createMode || mayBeCompleted) && submit()">
-            <div v-if="Object.keys(form.errors).length" role="alert" class="text-red-700 px-6"><p v-for="error in form.errors">{{ error }}</p></div>
             <template v-if="vertical">
                 <template v-if="tabs.UKIO.show">
                     <UKIOSummary v-show="!expanded" :form="form" :can-edit-phone="canUpdatePhone">
@@ -409,7 +427,7 @@ watch(() => form.errors, (errors) => {
                             <PrimaryButton v-if="!form.call_type_id || mayBeCompleted" :disabled="form.processing || !mayBeCompleted" @click="submit()">Сохранить</PrimaryButton>
                             <template v-else>
                                 <PrimaryButton v-if="createFromCall && !callHungUp" :disabled="form.processing" @click="submit('transfer')">Передать с вызовом</PrimaryButton>
-                                <PrimaryButton v-if="createFromCall && !callHungUp" :disabled="form.processing" @click="submit()">Конференция</PrimaryButton>
+                                <PrimaryButton v-if="createFromCall && !callHungUp" :disabled="form.processing" type="button" title="Учебная имитация конференции">Конференция</PrimaryButton>
                                 <PrimaryButton :disabled="form.processing" @click="submit('transfer')">Передать без вызова</PrimaryButton>
                             </template>
                         </template>
@@ -421,10 +439,10 @@ watch(() => form.errors, (errors) => {
 
         <template #right-panel>
             <Block>
-                <TrainingPanel v-if="training && ((currentRightTab === 'calls' && training.kind !== 'glonass') || (currentRightTab === 'glonass' && training.kind === 'glonass'))" :session="training" :autoplay="createMode" @updated="training = $event" />
-                <keep-alive>
-                    <component :is="rightTabs[currentRightTab].template" />
-                </keep-alive>
+                <CallRecording v-if="currentRightTab === 'calls' && (form.source_id === page.props.constants.sources.CALL || training?.kind === 'call')" :incident="incident" :session="training" :autoplay="createMode" />
+                <TrainingPanel v-if="training && ((currentRightTab === 'chat' && training.kind === 'sms') || (currentRightTab === 'glonass' && training.kind === 'glonass'))" :session="training" :autoplay="createMode" @updated="training = $event" />
+                <IncidentMap v-if="currentRightTab === 'map'" />
+                <IncidentHistory v-else-if="currentRightTab === 'history'" :incident="incident" />
             </Block>
         </template>
 
@@ -433,5 +451,5 @@ watch(() => form.errors, (errors) => {
 </template>
 
 <style scoped>
-
+.validation-tab-error { color: #b91c1c !important; background-color: #fee2e2 !important; }
 </style>
